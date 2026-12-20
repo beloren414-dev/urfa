@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Şanlıurfa Sınır Hattı Sis &amp; Görüş Mesafesi Takip</title>
+  <style>
+    :root {
+      --bg-base: #070d19;
+      --bg-surface: #0f1829;
+      --bg-card: #162238;
+      --bg-card-hover: #1d2d4a;
+      --border: #253554;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+
+      /* Görüş Mesafesi Renkleri */
+      --vis-good: #10b981;     /* > 2000 m */
+      --vis-warn: #f59e0b;     /* 1000 - 2000 m */
+      --vis-crit: #ef4444;     /* < 1000 m */
+
+      /* 9 Bölge Şerit Renkleri */
+      --band-blue: #60a5fa;
+      --band-red: #f87171;
+      --band-yellow: #facc15;
+
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: radial-gradient(circle at top right, #12213d 0%, var(--bg-base) 55%);
+      color: var(--text-main);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding: 14px;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* HEADER */
+    .header {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; flex-shrink: 0;
+    }
+    .brand h1 { font-size: 1.18rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 0.82rem; color: var(--text-muted); }
+
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 0.78rem; color: var(--text-muted);
+      background: var(--bg-base); border: 1px solid var(--border);
+      padding: 6px 11px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pill.demo { color: #fcd34d; border-color: rgba(250, 204, 21, 0.45); background: rgba(250, 204, 21, 0.1); }
+    .pill.live { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.1); }
+
+    button {
+      font-family: inherit; font-size: 0.84rem; font-weight: 600;
+      border: none; border-radius: var(--radius-sm);
+      padding: 8px 13px; cursor: pointer;
+      transition: transform 0.12s ease, background 0.2s ease, opacity 0.2s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #052031; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--bg-card-hover); }
+    .btn-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.26); }
+
+    /* GRID */
+    .grid-top {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+    }
+    .grid-mid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .grid-bottom {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap;
+    }
+    .card-title { font-size: 0.98rem; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+    .badge {
+      font-size: 0.76rem; font-weight: 700; padding: 4px 10px;
+      border-radius: 999px; border: 1px solid var(--border);
+    }
+
+    /* INTERACTIVE MAP */
+    .map-toolbar { display: flex; align-items: center; gap: 6px; }
+    .map-toolbar button { padding: 5px 10px; font-size: 0.8rem; }
+    .map-viewport {
+      width: 100%; height: 390px;
+      background: #091221;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      position: relative;
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+    }
+    .map-viewport:active { cursor: grabbing; }
+    #mapSvg { width: 100%; height: 100%; display: block; }
+    .zone-band { cursor: pointer; transition: opacity 0.15s ease; }
+    .zone-band:hover rect.band-bg { filter: brightness(1.15); }
+    .zone-band.selected rect.band-bg { stroke: #ffffff; stroke-width: 3; }
+
+    .map-hint {
+      position: absolute; bottom: 8px; left: 10px;
+      font-size: 0.72rem; color: #cbd5e1;
+      background: rgba(7, 13, 25, 0.78);
+      padding: 4px 8px; border-radius: 6px;
+      pointer-events: none;
+    }
+
+    /* DETAIL CARD */
+    .hero-metric {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap;
+    }
+    .hero-val { font-size: 2.15rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+    .hero-sub { font-size: 0.82rem; color: var(--text-muted); margin-top: 3px; }
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+    }
+    .metric-box {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 11px 12px;
+    }
+    .metric-box .label { font-size: 0.74rem; color: var(--text-muted); }
+    .metric-box .val { font-size: 1.1rem; font-weight: 700; margin-top: 2px; }
+    .metric-box .sub { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* QUICK ZONE CHIPS */
+    .zone-chips {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .chip {
+      font-size: 0.74rem; padding: 4px 9px; border-radius: 999px;
+      background: var(--bg-card); color: var(--text-main);
+      border: 1px solid var(--border); cursor: pointer;
+    }
+    .chip.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); color: #e0f2fe; }
+
+    /* HORIZONTAL 9-ZONE VISIBILITY BAR TABLE */
+    .vis-table {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #0b1424;
+    }
+    .vis-row {
+      display: grid;
+      grid-template-columns: 128px 1fr;
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .vis-row:last-child { border-bottom: none; }
+    .vis-row:hover { background: rgba(56, 189, 248, 0.06); }
+    .vis-row.active { background: rgba(56, 189, 248, 0.12); }
+    .vis-row.header-row {
+      background: #132038;
+      cursor: default;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .vis-label {
+      padding: 8px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border-right: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .vis-scale-head {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      text-align: center;
+      padding: 8px 0;
+    }
+    .vis-scale-head span {
+      border-right: 1px solid rgba(37, 53, 84, 0.7);
+    }
+    .vis-scale-head span:last-child { border-right: none; }
+
+    .vis-track {
+      position: relative;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      background-image: linear-gradient(
+        to right,
+        transparent calc(33.33% - 1px),
+        rgba(148, 163, 184, 0.18) calc(33.33% - 1px),
+        rgba(148, 163, 184, 0.18) 33.33%,
+        transparent 33.33%,
+        transparent calc(66.66% - 1px),
+        rgba(148, 163, 184, 0.18) calc(66.66% - 1px),
+        rgba(148, 163, 184, 0.18) 66.66%,
+        transparent 66.66%
+      );
+    }
+    .vis-bar {
+      height: 10px;
+      border-radius: 999px;
+      margin-left: 4px;
+      transition: width 0.35s ease, background 0.35s ease;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+    }
+    .vis-val-tag {
+      position: absolute;
+      right: 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: rgba(7, 13, 25, 0.78);
+    }
+
+    /* CANVAS CHART */
+    .chart-wrap {
+      width: 100%; height: 340px;
+      position: relative;
+      background: #0b1424;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 8px;
+    }
+    #forecastCanvas { width: 100%; height: 100%; display: block; }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .legend-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+      user-select: none;
+    }
+    .legend-pill:hover { border-color: var(--accent); }
+    .legend-pill.hidden-zone {
+      opacity: 0.35;
+      text-decoration: line-through;
+    }
+    .legend-pill.active-zone {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.45);
+    }
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.74rem;
+      line-height: 1.45;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      display: none;
+      z-index: 10;
+      white-space: nowrap;
+      max-height: 280px;
+      overflow: hidden;
+    }
+    .tt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tt-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+    }
+
+    /* SETTINGS & HISTORY */
+    .form-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+    .field input[type="number"], .field input[type="time"] {
+      background: var(--bg-base); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-main);
+      padding: 8px 11px; font-family: inherit; font-size: 0.9rem;
+    }
+    .filter-pills {
+      display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .filter-check {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      padding: 7px 11px; border-radius: var(--radius-sm);
+      font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .filter-check input { accent-color: var(--accent); width: 16px; height: 16px; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 9px 12px; font-size: 0.82rem;
+    }
+    .toggle-row input { accent-color: var(--accent); width: 17px; height: 17px; }
+
+    .history-list {
+      display: flex; flex-direction: column; gap: 8px;
+      max-height: 270px; overflow-y: auto; padding-right: 4px;
+    }
+    .history-item {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-left: 4px solid var(--vis-crit);
+      border-radius: var(--radius-sm); padding: 9px 11px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      font-size: 0.82rem;
+    }
+    .history-item.warn { border-left-color: var(--vis-warn); }
+    .history-item.good { border-left-color: var(--vis-good); }
+    .history-time { font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
+    .empty-state {
+      text-align: center; color: var(--text-muted); font-size: 0.84rem;
+      padding: 24px 12px; background: var(--bg-card);
+      border: 1px dashed var(--border); border-radius: var(--radius-sm);
+    }
+
+    /* TOAST */
+    #toast-container {
+      position: fixed; right: 16px; bottom: 16px; z-index: 9999;
+      display: flex; flex-direction: column; gap: 8px; max-width: 350px;
+    }
+    .toast {
+      background: #17253d; border: 1px solid var(--accent);
+      color: var(--text-main); padding: 12px 15px;
+      border-radius: var(--radius-md); font-size: 0.85rem;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+      animation: slideUp 0.22s ease;
+    }
+    .toast.crit { border-color: var(--vis-crit); background: #2c1419; }
+    @keyframes slideUp {
+      from { transform: translateY(14px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* RESPONSIVE */
+    @media (max-width: 1024px) {
+      .grid-top, .grid-mid, .grid-bottom { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      .map-viewport { height: 300px; }
+      .metrics-grid, .form-grid { grid-template-columns: 1fr; }
+      .vis-row { grid-template-columns: 104px 1fr; }
+      .vis-label { font-size: 0.72rem; padding: 7px 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- HEADER -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🌫️</div>
+        <div>
+          <h1>Şanlıurfa Sınır Hattı Sis &amp; Görüş Takip</h1>
+          <p>Suruç (1-2-3) · Akçakale (1-2-3) · Ceylanpınar (1-2-3) — Open-Meteo Canlı Veri</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="pill" id="dataModeBadge">Bağlanıyor...</span>
+        <span class="pill" id="lastUpdated">Son güncelleme: —</span>
+        <button class="btn-primary" id="refreshBtn" type="button">↻ Yenile</button>
+      </div>
+    </header>
+
+    <!-- ÜST GRID: İNTERAKTİF HARİTA + SEÇİLİ BÖLGE DETAY -->
+    <section class="grid-top">
+      <!-- Harita -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🗺️ İnteraktif Sınır Hattı Haritası (9 Bölge)</div>
+          <div class="map-toolbar">
+            <label class="btn-secondary" for="customMapFile" style="padding:5px 10px; font-size:0.8rem; cursor:pointer;" title="Kendi harita görselini arka plana ekle">📷 Görsel Seç</label>
+            <input type="file" id="customMapFile" accept="image/*" style="display:none;" />
+            <button class="btn-secondary" id="clearMapImgBtn" type="button" style="display:none;" title="Arka plan görselini kaldır">✕</button>
+            <button class="btn-secondary" id="zoomInBtn" type="button" title="Yakınlaştır">＋</button>
+            <button class="btn-secondary" id="zoomOutBtn" type="button" title="Uzaklaştır">－</button>
+            <button class="btn-secondary" id="zoomResetBtn" type="button" title="Sıfırla">Sıfırla</button>
+          </div>
+        </div>
+        <div class="map-viewport" id="mapViewport">
+          <svg id="mapSvg" viewBox="0 0 1000 460" role="img" aria-label="Şanlıurfa sınır hattı 9 bölge haritası">
+            <defs>
+              <pattern id="mapGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#16243d" stroke-width="1" />
+              </pattern>
+            </defs>
+            <g id="mapCamera">
+              <!-- Arka plan -->
+              <rect x="-400" y="-300" width="1800" height="1100" fill="#091221" />
+              <rect x="-400" y="-300" width="1800" height="1100" fill="url(#mapGrid)" />
+
+              <!-- Kullanıcının yükleyeceği özel harita görseli -->
+              <image id="customMapImage" x="0" y="0" width="1000" height="460" preserveAspectRatio="xMidYMid slice" opacity="0.88" style="display:none;" />
+
+              <!-- Ana Yollar (Şematik) -->
+              <g id="schematicBase">
+                <path d="M 10 90 Q 180 120 355 85 T 730 115 T 990 125" fill="none" stroke="#334155" stroke-width="3" />
+                <path d="M 355 85 L 445 275 L 460 390" fill="none" stroke="#475569" stroke-width="2.5" stroke-dasharray="6 4" />
+                <path d="M 105 160 L 235 205 L 445 275 L 860 270" fill="none" stroke="#2c3f61" stroke-width="2" />
+              </g>
+
+              <!-- 9 Renkli Bölge Şeridi (JS ile çizilir) -->
+              <g id="zoneBands"></g>
+
+              <!-- Türkiye - Suriye Sınır Hattı -->
+              <path d="M 40 245 Q 110 250 180 252 Q 250 254 315 268 Q 385 278 465 280 Q 560 282 650 292 Q 760 295 855 276 Q 915 272 965 288"
+                    fill="none" stroke="#e2e8f0" stroke-width="3" stroke-dasharray="8 5" />
+              <text x="500" y="302" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="700" letter-spacing="1.5">
+                TÜRKİYE – SURİYE SINIR HATTI
+              </text>
+
+              <!-- Yerleşim Yerleri (Kalp ikonu yok) -->
+              <g fill="#f8fafc" font-size="12" font-weight="700">
+                <circle cx="88" cy="148" r="4" fill="#94a3b8" />
+                <text x="88" y="138" text-anchor="middle" fill="#cbd5e1">Birecik</text>
+
+                <circle cx="355" cy="96" r="5" fill="#38bdf8" />
+                <text x="355" y="84" text-anchor="middle" fill="#e0f2fe">Şanlıurfa / Karaköprü</text>
+
+                <circle cx="228" cy="186" r="4" fill="#94a3b8" />
+                <text x="228" y="176" text-anchor="middle" fill="#cbd5e1">Suruç</text>
+
+                <circle cx="472" cy="192" r="4" fill="#94a3b8" />
+                <text x="472" y="182" text-anchor="middle" fill="#cbd5e1">Harran</text>
+
+                <circle cx="725" cy="108" r="4" fill="#94a3b8" />
+                <text x="725" y="96" text-anchor="middle" fill="#cbd5e1">Viranşehir</text>
+
+                <circle cx="445" cy="264" r="5" fill="#facc15" />
+                <text x="445" y="253" text-anchor="middle" fill="#fef08a">Akçakale</text>
+                <text x="445" y="319" text-anchor="middle" fill="#94a3b8" font-size="11">Tel Abyad</text>
+
+                <circle cx="868" cy="264" r="5" fill="#facc15" />
+                <text x="868" y="253" text-anchor="middle" fill="#fef08a">Ceylanpınar</text>
+              </g>
+            </g>
+          </svg>
+          <div class="map-hint">Sürükle: Kaydır · Tekerlek / ＋－: Yakınlaştır · Şeride tıkla: Bölge seç</div>
+        </div>
+      </div>
+
+      <!-- Seçili Bölge Detay Kartı -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title" id="detailTitle">📍 Akçakale 2</div>
+          <span class="badge" id="detailBadge">—</span>
+        </div>
+
+        <div class="hero-metric">
+          <div>
+            <div class="hero-val" id="detailVis">—</div>
+            <div class="hero-sub">Anlık Görüş Mesafesi</div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 1.55rem; font-weight: 800;" id="detailTemp">—°C</div>
+            <div class="hero-sub" id="detailRisk">Sis riski hesaplanıyor</div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="label">Bağıl Nem</div>
+            <div class="val" id="detailHum">—%</div>
+            <div class="sub">Yüksek nem sisi tetikler</div>
+          </div>
+          <div class="metric-box">
+            <div class="label">Çiy Noktası</div>
+            <div class="val" id="detailDew">—°C</div>
+            <div class="sub">Yoğuşma eşiği</div>
+          </div>
+          <div class="metric-box">
+            <div class="label">Sıcaklık – Çiy Farkı</div>
+            <div class="val" id="detailSpread">—°C</div>
+            <div class="sub">≤ 2°C ise sis riski yüksek</div>
+          </div>
+          <div class="metric-box">
+            <div class="label">Koordinat</div>
+            <div class="val" id="detailCoords" style="font-size:0.9rem;">—</div>
+            <div class="sub">Open-Meteo referans noktası</div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 6px;">Hızlı Bölge Seçimi</div>
+          <div class="zone-chips" id="zoneChips"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORTA GRID: 9 BÖLGELİ YATAY GÖRÜŞ TABLOSU + 24 SAATLİK GRAFİK -->
+    <section class="grid-mid">
+      <!-- Yatay Görüş Mesafesi Grafiği / Tablosu -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📊 9 Bölgeli Görüş Mesafesi Ölçeği</div>
+          <span style="font-size: 0.74rem; color: var(--text-muted);">
+            <span style="color:var(--vis-crit);">● &lt;1000m</span> ·
+            <span style="color:var(--vis-warn);">● 1000–2000m</span> ·
+            <span style="color:var(--vis-good);">● &gt;2000m</span>
+          </span>
+        </div>
+        <div class="vis-table" id="visTable"></div>
+      </div>
+
+      <!-- 24 Saatlik Canvas Grafik (Tüm 9 Bölge Birleşik) -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title" id="chartTitle">📈 24 Saatlik Görüş Tahmini — Tüm 9 Bölge</div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn-secondary" id="showAllLinesBtn" style="padding:4px 9px; font-size:0.72rem;">Tümünü Göster</button>
+            <button type="button" class="btn-secondary" id="isolateSelectedBtn" style="padding:4px 9px; font-size:0.72rem;">Seçiliyi Öne Çıkar</button>
+            <button type="button" class="btn-primary" id="exportPdfBtn" style="padding:4px 10px; font-size:0.72rem;">📄 PDF İndir</button>
+          </div>
+        </div>
+        <div class="chart-legend" id="chartLegend"></div>
+        <div class="chart-wrap">
+          <canvas id="forecastCanvas"></canvas>
+          <div class="chart-tooltip" id="chartTooltip"></div>
+        </div>
+        <div style="font-size:0.72rem; color:var(--text-muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <span>Çizgiye veya etikete tıklayarak bölgeyi gizleyip açabilirsiniz.</span>
+          <span style="color:#fca5a5;">- - - Kırmızı kesik çizgi: Eşik (<b id="chartThresholdLabel">1000 m</b>)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ALT GRID: BİLDİRİM AYARLARI + BİLDİRİM GEÇMİŞİ -->
+    <section class="grid-bottom">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🔔 Bildirim Ayarları &amp; Sessiz Saatler</div>
+          <span class="badge" id="notifPermBadge">İzin: Kontrol ediliyor</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="thresholdInput">Görüş Mesafesi Eşiği (metre)</label>
+            <input type="number" id="thresholdInput" min="50" max="20000" step="50" value="1000" />
+          </div>
+          <div class="field">
+            <label>Otomatik Uyarı</label>
+            <div class="toggle-row">
+              <span>Eşik altına inince uyar</span>
+              <input type="checkbox" id="alertsEnabled" checked />
+            </div>
+          </div>
+          <div class="field">
+            <label for="quietStart">Sessiz Saatler Başlangıç</label>
+            <input type="time" id="quietStart" value="23:00" />
+          </div>
+          <div class="field">
+            <label for="quietEnd">Sessiz Saatler Bitiş</label>
+            <input type="time" id="quietEnd" value="06:00" />
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600; margin-bottom: 6px;">
+            Bildirim Alınacak Ana Bölgeler
+          </div>
+          <div class="filter-pills">
+            <label class="filter-check"><input type="checkbox" id="filterAll" checked /> Tümü</label>
+            <label class="filter-check"><input type="checkbox" id="filterSuruc" checked /> Suruç (1-2-3)</label>
+            <label class="filter-check"><input type="checkbox" id="filterAkcakale" checked /> Akçakale (1-2-3)</label>
+            <label class="filter-check"><input type="checkbox" id="filterCeylanpinar" checked /> Ceylanpınar (1-2-3)</label>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <span>Sessiz saatleri aktif et (ses ve tarayıcı bildirimi susturulur)</span>
+          <input type="checkbox" id="quietEnabled" checked />
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button class="btn-primary" id="saveSettingsBtn" type="button">💾 Kaydet</button>
+          <button class="btn-secondary" id="reqPermBtn" type="button">🔔 Tarayıcı İzni İste</button>
+          <button class="btn-secondary" id="testNotifBtn" type="button">🧪 Test Bildirimi Gönder</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🗂️ Bildirim Geçmişi</div>
+          <button class="btn-danger" id="clearHistoryBtn" type="button" style="padding:5px 10px; font-size:0.78rem;">Temizle</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div class="empty-state">Henüz bildirim kaydı yok.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast-container" aria-live="polite"></div>
+
+  <script>
+    /* ==========================================================================
+       1. 9 ALT BÖLGE TANIMLARI (Batıdan Doğuya Harita Sırasıyla)
+       ========================================================================== */
+    const ZONES = [
+      { id: "suruc-3", region: "suruc", name: "Suruç 3", color: "#60a5fa", lineColor: "#3b82f6", labelIdx: 2,  lat: 36.825, lon: 38.040, x: 50,  w: 100 },
+      { id: "suruc-2", region: "suruc", name: "Suruç 2", color: "#f87171", lineColor: "#22d3ee", labelIdx: 5,  lat: 36.875, lon: 38.340, x: 150, w: 100 },
+      { id: "suruc-1", region: "suruc", name: "Suruç 1", color: "#facc15", lineColor: "#2dd4bf", labelIdx: 8,  lat: 36.740, lon: 38.560, x: 250, w: 100 },
+
+      { id: "akcakale-3", region: "akcakale", name: "Akçakale 3", color: "#60a5fa", lineColor: "#4ade80", labelIdx: 11, lat: 36.705, lon: 38.750, x: 350, w: 100 },
+      { id: "akcakale-2", region: "akcakale", name: "Akçakale 2", color: "#f87171", lineColor: "#a3e635", labelIdx: 14, lat: 36.715, lon: 38.920, x: 450, w: 100 },
+      { id: "akcakale-1", region: "akcakale", name: "Akçakale 1", color: "#facc15", lineColor: "#facc15", labelIdx: 17, lat: 36.730, lon: 39.200, x: 550, w: 100 },
+
+      { id: "ceylanpinar-3", region: "ceylanpinar", name: "Ceylanpınar 3", color: "#60a5fa", lineColor: "#fb923c", labelIdx: 4,  lat: 36.760, lon: 39.500, x: 650, w: 100 },
+      { id: "ceylanpinar-2", region: "ceylanpinar", name: "Ceylanpınar 2", color: "#f87171", lineColor: "#f472b6", labelIdx: 10, lat: 36.810, lon: 39.820, x: 750, w: 100 },
+      { id: "ceylanpinar-1", region: "ceylanpinar", name: "Ceylanpınar 1", color: "#facc15", lineColor: "#c084fc", labelIdx: 19, lat: 36.845, lon: 40.060, x: 850, w: 100 }
+    ];
+
+    // Yatay tablo sırası (Ceylanpınar 1 -> Suruç 3)
+    const TABLE_ORDER = [
+      "ceylanpinar-1", "ceylanpinar-2", "ceylanpinar-3",
+      "akcakale-1", "akcakale-2", "akcakale-3",
+      "suruc-1", "suruc-2", "suruc-3"
+    ];
+
+    const STORAGE_KEYS = {
+      SETTINGS: "urfa_9zone_settings_v1",
+      HISTORY: "urfa_9zone_history_v1",
+      CACHE: "urfa_9zone_weather_cache_v1"
+    };
+
+    const state = {
+      selectedId: "akcakale-2",
+      weather: {},
+      isDemo: false,
+      settings: {
+        threshold: 1000,
+        alertsEnabled: true,
+        quietEnabled: true,
+        quietStart: "23:00",
+        quietEnd: "06:00",
+        regions: { suruc: true, akcakale: true, ceylanpinar: true }
+      },
+      history: [],
+      cam: { scale: 1, tx: 0, ty: 0 },
+      visibleZones: new Set(ZONES.map((z) => z.id)),
+      chartMeta: null
+    };
+
+    /* ==========================================================================
+       2. YARDIMCI FONKSİYONLAR
+       ========================================================================== */
+    function getVisStyle(meters) {
+      if (meters < 1000) return { color: "#ef4444", label: "Kritik / Yoğun Sis", cls: "crit" };
+      if (meters <= 2000) return { color: "#f59e0b", label: "Orta / Puslu", cls: "warn" };
+      return { color: "#10b981", label: "Açık / İyi", cls: "good" };
+    }
+
+    function fmtMeters(m) {
+      if (m == null || isNaN(m)) return "—";
+      return `${Math.round(m)} m`;
+    }
+
+    function isQuietNow() {
+      if (!state.settings.quietEnabled) return false;
+      const now = new Date();
+      const cur = now.getHours() * 60 + now.getMinutes();
+      const [sh, sm] = state.settings.quietStart.split(":").map(Number);
+      const [eh, em] = state.settings.quietEnd.split(":").map(Number);
+      const s = sh * 60 + sm, e = eh * 60 + em;
+      return s <= e ? (cur >= s && cur <= e) : (cur >= s || cur <= e);
+    }
+
+    function showToast(msg, isCrit = false) {
+      const box = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      el.className = "toast" + (isCrit ? " crit" : "");
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4800);
+    }
+
+    function playBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.frequency.setValueAtTime(640, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(860, ctx.currentTime + 0.14);
+        g.gain.setValueAtTime(0.11, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.3);
+      } catch (e) {}
+    }
+
+    /* ==========================================================================
+       3. LOCALSTORAGE AYARLAR & GEÇMİŞ
+       ========================================================================== */
+    function loadStorage() {
+      try {
+        const s = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        if (s) state.settings = { ...state.settings, ...JSON.parse(s) };
+        const h = localStorage.getItem(STORAGE_KEYS.HISTORY);
+        if (h) state.history = JSON.parse(h);
+      } catch (e) {}
+
+      document.getElementById("thresholdInput").value = state.settings.threshold;
+      document.getElementById("alertsEnabled").checked = state.settings.alertsEnabled;
+      document.getElementById("quietEnabled").checked = state.settings.quietEnabled;
+      document.getElementById("quietStart").value = state.settings.quietStart;
+      document.getElementById("quietEnd").value = state.settings.quietEnd;
+
+      const r = state.settings.regions;
+      document.getElementById("filterSuruc").checked = !!r.suruc;
+      document.getElementById("filterAkcakale").checked = !!r.akcakale;
+      document.getElementById("filterCeylanpinar").checked = !!r.ceylanpinar;
+      document.getElementById("filterAll").checked = r.suruc && r.akcakale && r.ceylanpinar;
+    }
+
+    function saveSettings() {
+      const th = parseInt(document.getElementById("thresholdInput").value, 10);
+      state.settings.threshold = isNaN(th) ? 1000 : Math.max(50, Math.min(20000, th));
+      state.settings.alertsEnabled = document.getElementById("alertsEnabled").checked;
+      state.settings.quietEnabled = document.getElementById("quietEnabled").checked;
+      state.settings.quietStart = document.getElementById("quietStart").value || "23:00";
+      state.settings.quietEnd = document.getElementById("quietEnd").value || "06:00";
+      state.settings.regions = {
+        suruc: document.getElementById("filterSuruc").checked,
+        akcakale: document.getElementById("filterAkcakale").checked,
+        ceylanpinar: document.getElementById("filterCeylanpinar").checked
+      };
+      try {
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+      } catch (e) {}
+      drawChart();
+      showToast("Ayarlar kaydedildi.");
+    }
+
+    function addHistory(text, cls = "crit") {
+      state.history.unshift({
+        time: new Date().toLocaleString("tr-TR", { hour12: false }),
+        text, cls
+      });
+      if (state.history.length > 50) state.history.pop();
+      try {
+        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+      } catch (e) {}
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const el = document.getElementById("historyList");
+      if (!state.history.length) {
+        el.innerHTML = '<div class="empty-state">Henüz bildirim kaydı yok.</div>';
+        return;
+      }
+      el.innerHTML = state.history.map(item => `
+        <div class="history-item ${item.cls}">
+          <div>${item.text}</div>
+          <span class="history-time">${item.time}</span>
+        </div>
+      `).join("");
+    }
+
+    function updatePermBadge() {
+      const b = document.getElementById("notifPermBadge");
+      if (!("Notification" in window)) { b.textContent = "Desteklenmiyor"; return; }
+      if (Notification.permission === "granted") {
+        b.textContent = "İzin: Açık"; b.style.color = "#10b981";
+      } else if (Notification.permission === "denied") {
+        b.textContent = "İzin: Engelli"; b.style.color = "#ef4444";
+      } else {
+        b.textContent = "İzin: Bekleniyor"; b.style.color = "#f59e0b";
+      }
+    }
+
+    function notifyZone(zone, cls = "crit", force = false) {
+      const msg = `${zone.name} bölgesinde görüş mesafesinin düşmesi beklenmektedir.`;
+      const quiet = isQuietNow();
+      addHistory(msg + (quiet && !force ? " (Sessiz saat)" : ""), cls);
+      if (quiet && !force) return;
+      showToast(msg, cls === "crit");
+      playBeep();
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification("Sis & Görüş Uyarısı", { body: msg }); } catch (e) {}
+      }
+    }
+
+    /* ==========================================================================
+       4. OPEN-METEO VERİ ÇEKİMİ + DEMO YEDEĞİ
+       ========================================================================== */
+    function buildDemoData(zone, idx) {
+      const baseVis = [650, 1250, 2800, 1650, 820, 2400, 3100, 1450, 740][idx] || 1500;
+      const now = new Date();
+      const times = [], visibility = [], temperature_2m = [], relative_humidity_2m = [], dew_point_2m = [];
+      for (let i = 0; i < 24; i++) {
+        const d = new Date(now.getTime() + i * 3600000);
+        times.push(d.toISOString().slice(0, 16));
+        const wave = Math.sin((i + idx) / 3.2) * 700;
+        visibility.push(Math.max(250, Math.round(baseVis + wave)));
+        const t = 11 - Math.cos(i / 4) * 3.5;
+        const dp = t - (baseVis < 1000 ? 1.1 : 3.2);
+        temperature_2m.push(Number(t.toFixed(1)));
+        dew_point_2m.push(Number(dp.toFixed(1)));
+        relative_humidity_2m.push(Math.min(99, Math.max(45, Math.round(88 - (t - dp) * 6))));
+      }
+      return {
+        current: {
+          time: times[0],
+          visibility: visibility[0],
+          temperature_2m: temperature_2m[0],
+          dew_point_2m: dew_point_2m[0],
+          relative_humidity_2m: relative_humidity_2m[0]
+        },
+        hourly: { time: times, visibility, temperature_2m, relative_humidity_2m, dew_point_2m }
+      };
+    }
+
+    async function fetchAllData() {
+      const btn = document.getElementById("refreshBtn");
+      btn.disabled = true;
+      btn.textContent = "⏳ Yükleniyor...";
+      const modeBadge = document.getElementById("dataModeBadge");
+      let liveError = "Bilinmeyen bağlantı hatası";
+
+      // Open-Meteo yanıtını kontrol ederek JSON'a dönüştür.
+      async function requestWeather(url) {
+        const res = await fetch(url, { cache: "no-store" });
+        let data;
+        try {
+          data = await res.json();
+        } catch (_) {
+          throw new Error(`Sunucudan geçerli JSON alınamadı (HTTP ${res.status})`);
+        }
+        if (!res.ok || data?.error) {
+          throw new Error(data?.reason || `Open-Meteo HTTP ${res.status}`);
+        }
+        return data;
+      }
+
+      function makeParams(zones) {
+        return new URLSearchParams({
+          latitude: zones.map((z) => z.lat).join(","),
+          longitude: zones.map((z) => z.lon).join(","),
+          current: "temperature_2m,relative_humidity_2m,dew_point_2m,visibility",
+          hourly: "visibility,temperature_2m,relative_humidity_2m,dew_point_2m",
+          forecast_days: "2",
+          // Dokuz konum da Türkiye'de; tek ve açık saat dilimi kullan.
+          timezone: "Europe/Istanbul"
+        });
+      }
+
+      try {
+        let list;
+
+        // Önce dokümante edilmiş çoklu-konum isteğini dene.
+        try {
+          const batchUrl = "https://api.open-meteo.com/v1/forecast?" + makeParams(ZONES);
+          const payload = await requestWeather(batchUrl);
+          if (!Array.isArray(payload) || payload.length !== ZONES.length) {
+            throw new Error(`Toplu yanıt beklenen 9 konumu içermiyor (gelen: ${Array.isArray(payload) ? payload.length : "dizi değil"})`);
+          }
+          list = payload;
+        } catch (batchError) {
+          // Toplu istek başarısızsa konumları ayrı ayrı iste; bir konumun
+          // hatası diğerlerinin yanlış bölgeye yazılmasına yol açmasın.
+          console.warn("Open-Meteo toplu istek başarısız; tekil isteklere geçiliyor:", batchError);
+          list = await Promise.all(ZONES.map(async (z) => {
+            const singleUrl = "https://api.open-meteo.com/v1/forecast?" + makeParams([z]);
+            return await requestWeather(singleUrl);
+          }));
+        }
+
+        // Verileri ekrana yazmadan önce her konumun yanıt yapısını doğrula.
+        list.forEach((item, idx) => {
+          if (!item || !item.current || !item.hourly ||
+              !Array.isArray(item.hourly.time) ||
+              !Array.isArray(item.hourly.visibility)) {
+            throw new Error(`${ZONES[idx].name}: API yanıtında gerekli görüş verileri eksik`);
+          }
+        });
+
+        const freshWeather = {};
+        ZONES.forEach((z, idx) => { freshWeather[z.id] = list[idx]; });
+        state.weather = freshWeather;
+        state.isDemo = false;
+
+        try {
+          localStorage.setItem(STORAGE_KEYS.CACHE, JSON.stringify({
+            timestamp: Date.now(),
+            weather: state.weather
+          }));
+        } catch (err) {
+          console.warn("Canlı veri tarayıcı belleğine kaydedilemedi:", err);
+        }
+
+        modeBadge.textContent = "● Canlı Veri (Open-Meteo)";
+        modeBadge.className = "pill live";
+        document.getElementById("lastUpdated").textContent =
+          "Son güncelleme: " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      } catch (e) {
+        liveError = e?.message || String(e);
+        console.error("Canlı hava verisi alınamadı:", e);
+
+        let cached = null;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.CACHE);
+          if (raw) cached = JSON.parse(raw);
+        } catch (err) {
+          console.warn("Önbellek okunamadı:", err);
+        }
+
+        if (cached && cached.weather && Object.keys(cached.weather).length >= ZONES.length) {
+          state.weather = cached.weather;
+          state.isDemo = false;
+          const cachedTime = new Date(cached.timestamp).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+          modeBadge.textContent = "● Önbellek (Son Canlı Veri)";
+          modeBadge.className = "pill demo";
+          document.getElementById("lastUpdated").textContent = `Son canlı: ${cachedTime}`;
+          showToast(`Canlı veri alınamadı (${liveError}). ${cachedTime} saatindeki son canlı veri gösteriliyor.`, false);
+        } else {
+          ZONES.forEach((z, idx) => { state.weather[z.id] = buildDemoData(z, idx); });
+          state.isDemo = true;
+          modeBadge.textContent = "● Demo Modu (Çevrimdışı)";
+          modeBadge.className = "pill demo";
+          document.getElementById("lastUpdated").textContent =
+            "Son deneme: " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+          showToast(`Canlı API'ye ulaşılamadı: ${liveError}`, true);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "↻ Yenile";
+        renderAll();
+        checkAlerts();
+      }
+    }
+
+    function checkAlerts() {
+      if (!state.settings.alertsEnabled) return;
+      ZONES.forEach((z) => {
+        if (!state.settings.regions[z.region]) return;
+        const vis = state.weather[z.id]?.current?.visibility;
+        if (vis != null && vis < state.settings.threshold) {
+          notifyZone(z, vis < 1000 ? "crit" : "warn");
+        }
+      });
+    }
+
+    /* ==========================================================================
+       5. HARİTA, DETAY, ÇUBUK TABLO & GRAFİK ÇİZİMİ
+       ========================================================================== */
+    function renderAll() {
+      renderMapBands();
+      renderChips();
+      renderDetail();
+      renderVisTable();
+      renderChartLegend();
+      drawChart();
+    }
+
+    function renderMapBands() {
+      const g = document.getElementById("zoneBands");
+      g.innerHTML = ZONES.map((z) => {
+        const vis = state.weather[z.id]?.current?.visibility;
+        const isSel = z.id === state.selectedId;
+        const labelChars = z.name.toUpperCase();
+        return `
+          <g class="zone-band ${isSel ? "selected" : ""}" data-id="${z.id}">
+            <rect class="band-bg" x="${z.x}" y="128" width="${z.w}" height="218"
+                  fill="${z.color}" fill-opacity="${isSel ? 0.42 : 0.28}"
+                  stroke="#0b1120" stroke-width="1.5" />
+            <text x="${z.x + z.w / 2}" y="150" text-anchor="middle" fill="#ffffff"
+                  font-size="11" font-weight="800">${labelChars}</text>
+            <text x="${z.x + z.w / 2}" y="334" text-anchor="middle" fill="#f8fafc"
+                  font-size="11" font-weight="700">${fmtMeters(vis)}</text>
+          </g>
+        `;
+      }).join("");
+
+      g.querySelectorAll(".zone-band").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectZone(el.dataset.id);
+        });
+      });
+    }
+
+    function renderChips() {
+      const box = document.getElementById("zoneChips");
+      box.innerHTML = ZONES.map((z) => `
+        <button type="button" class="chip ${z.id === state.selectedId ? "active" : ""}" data-id="${z.id}">
+          ${z.name}
+        </button>
+      `).join("");
+      box.querySelectorAll(".chip").forEach((b) => {
+        b.addEventListener("click", () => selectZone(b.dataset.id));
+      });
+    }
+
+    function selectZone(id) {
+      state.selectedId = id;
+      renderAll();
+    }
+
+    function renderDetail() {
+      const z = ZONES.find((x) => x.id === state.selectedId);
+      const c = state.weather[z.id]?.current;
+      document.getElementById("detailTitle").textContent = `📍 ${z.name}`;
+      document.getElementById("chartTitle").textContent = `📈 24 Saatlik Görüş Tahmini — Tüm 9 Bölge`;
+      document.getElementById("chartThresholdLabel").textContent = `${state.settings.threshold} m`;
+      document.getElementById("detailCoords").textContent = `${z.lat.toFixed(3)}, ${z.lon.toFixed(3)}`;
+      if (!c) return;
+
+      const st = getVisStyle(c.visibility);
+      const spread = c.temperature_2m - c.dew_point_2m;
+      const badge = document.getElementById("detailBadge");
+      badge.textContent = st.label;
+      badge.style.color = st.color;
+      badge.style.borderColor = st.color;
+
+      const visEl = document.getElementById("detailVis");
+      visEl.textContent = fmtMeters(c.visibility);
+      visEl.style.color = st.color;
+
+      document.getElementById("detailTemp").textContent = `${c.temperature_2m.toFixed(1)}°C`;
+      document.getElementById("detailHum").textContent = `${Math.round(c.relative_humidity_2m)}%`;
+      document.getElementById("detailDew").textContent = `${c.dew_point_2m.toFixed(1)}°C`;
+      document.getElementById("detailSpread").textContent = `${spread.toFixed(1)}°C`;
+
+      const risk = document.getElementById("detailRisk");
+      if (spread <= 2) { risk.textContent = "Yüksek sis riski"; risk.style.color = "#ef4444"; }
+      else if (spread <= 4) { risk.textContent = "Orta sis/pus riski"; risk.style.color = "#f59e0b"; }
+      else { risk.textContent = "Düşük sis riski"; risk.style.color = "#10b981"; }
+    }
+
+    function renderVisTable() {
+      const table = document.getElementById("visTable");
+      const header = `
+        <div class="vis-row header-row">
+          <div class="vis-label">Bölge</div>
+          <div class="vis-scale-head">
+            <span>0–1000 m</span>
+            <span>1000–2000 m</span>
+            <span>2000+ m</span>
+          </div>
+        </div>
+      `;
+      const rows = TABLE_ORDER.map((id) => {
+        const z = ZONES.find((x) => x.id === id);
+        const vis = state.weather[id]?.current?.visibility ?? 0;
+        const st = getVisStyle(vis);
+        // 0-3000 m aralığını %100 genişliğe orantıla
+        const pct = Math.max(4, Math.min(96, (vis / 3000) * 100));
+        return `
+          <div class="vis-row ${id === state.selectedId ? "active" : ""}" data-id="${id}">
+            <div class="vis-label">${z.name.toUpperCase()}</div>
+            <div class="vis-track">
+              <div class="vis-bar" style="width:${pct}%; background:${st.color};"></div>
+              <span class="vis-val-tag" style="color:${st.color};">${fmtMeters(vis)}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+      table.innerHTML = header + rows;
+      table.querySelectorAll(".vis-row[data-id]").forEach((row) => {
+        row.addEventListener("click", () => selectZone(row.dataset.id));
+      });
+    }
+
+    /* ==========================================================================
+       6. 24 SAATLİK BİRLEŞİK CANVAS GRAFİĞİ (9 BÖLGE) + ÇİZGİ ÜSTÜ ETİKETLER
+       ========================================================================== */
+    function renderChartLegend() {
+      const box = document.getElementById("chartLegend");
+      if (!box) return;
+      box.innerHTML = TABLE_ORDER.map((id) => {
+        const z = ZONES.find((x) => x.id === id);
+        const isVis = state.visibleZones.has(id);
+        const isSel = state.selectedId === id;
+        return `
+          <button type="button"
+                  class="legend-pill ${isVis ? "" : "hidden-zone"} ${isSel ? "active-zone" : ""}"
+                  data-id="${id}"
+                  title="Tıkla: Göster / Gizle">
+            <span class="legend-dot" style="background:${z.lineColor};"></span>
+            ${z.name.toUpperCase()}
+          </button>
+        `;
+      }).join("");
+
+      box.querySelectorAll(".legend-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.id;
+          if (state.visibleZones.has(id)) {
+            if (state.visibleZones.size > 1) state.visibleZones.delete(id);
+          } else {
+            state.visibleZones.add(id);
+          }
+          renderChartLegend();
+          drawChart();
+        });
+      });
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById("forecastCanvas");
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const W = Math.max(280, rect.width - 16);
+      const H = Math.max(220, rect.height - 16);
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, W, H);
+
+      const count = 24;
+      const pad = { top: 22, right: 20, bottom: 28, left: 50 };
+      const cw = W - pad.left - pad.right;
+      const ch = H - pad.top - pad.bottom;
+
+      // Aktif bölgelerin serilerini hazırla
+      const series = [];
+      let maxVis = Math.max(3000, state.settings.threshold + 500);
+      let refTimes = [];
+
+      TABLE_ORDER.forEach((id) => {
+        const z = ZONES.find((x) => x.id === id);
+        const data = state.weather[id];
+        if (!data || !data.hourly) return;
+        const nowIso = data.current?.time?.slice(0, 13);
+        let sIdx = data.hourly.time.findIndex((t) => t.startsWith(nowIso));
+        if (sIdx < 0) sIdx = 0;
+
+        const visArr = data.hourly.visibility.slice(sIdx, sIdx + count).map((v) => v ?? 0);
+        const timeArr = data.hourly.time.slice(sIdx, sIdx + count).map((t) => t.slice(11, 16));
+        if (!refTimes.length) refTimes = timeArr;
+
+        if (state.visibleZones.has(id)) {
+          maxVis = Math.max(maxVis, ...visArr);
+        }
+        series.push({ zone: z, visArr, timeArr });
+      });
+
+      if (!series.length) return;
+
+      // Y ekseni ızgara çizgileri ve etiketler
+      ctx.strokeStyle = "#1e2d4a";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px Inter, sans-serif";
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.top + (ch * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(W - pad.right, y);
+        ctx.stroke();
+        ctx.textAlign = "right";
+        ctx.fillText(`${Math.round(maxVis * (1 - i / 4))}m`, pad.left - 6, y + 4);
+      }
+
+      // X ekseni saat etiketleri
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#94a3b8";
+      for (let i = 0; i < count; i += 3) {
+        const x = pad.left + (cw * i) / (count - 1);
+        ctx.fillText(refTimes[i] || "", x, H - 8);
+      }
+
+      // Eşik çizgisi (kırmızı kesik çizgi)
+      const thY = pad.top + ch * (1 - Math.min(1, state.settings.threshold / maxVis));
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, thY);
+      ctx.lineTo(W - pad.right, thY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#fca5a5";
+      ctx.textAlign = "left";
+      ctx.font = "bold 10px Inter, sans-serif";
+      ctx.fillText(`Eşik: ${state.settings.threshold}m`, pad.left + 6, Math.max(pad.top + 10, thY - 5));
+
+      // Tüm görünür çizgileri çiz
+      const labelQueue = [];
+      series.forEach(({ zone, visArr }) => {
+        if (!state.visibleZones.has(zone.id)) return;
+        const isSel = zone.id === state.selectedId;
+        ctx.beginPath();
+        visArr.forEach((v, i) => {
+          const x = pad.left + (cw * i) / (count - 1);
+          const y = pad.top + ch * (1 - Math.min(1, v / maxVis));
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = zone.lineColor;
+        ctx.lineWidth = isSel ? 3.2 : 1.9;
+        ctx.globalAlpha = isSel ? 1 : 0.85;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // Çizgi üstü isim etiketi koordinatını kuyruğa ekle
+        const idx = Math.max(1, Math.min(count - 2, zone.labelIdx));
+        const lx = pad.left + (cw * idx) / (count - 1);
+        const ly = pad.top + ch * (1 - Math.min(1, visArr[idx] / maxVis));
+        labelQueue.push({ zone, lx, ly });
+      });
+
+      // Çizgi üstü etiketleri okunabilir koyu arka plan hapıyla çiz
+      ctx.font = "bold 10px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      labelQueue.forEach(({ zone, lx, ly }) => {
+        const text = zone.name.toUpperCase();
+        const tw = ctx.measureText(text).width;
+        const bw = tw + 10;
+        const bh = 15;
+        const rx = Math.max(pad.left, Math.min(W - pad.right - bw, lx - bw / 2));
+        const ry = Math.max(pad.top, Math.min(H - pad.bottom - bh, ly - bh / 2));
+
+        ctx.fillStyle = "rgba(7, 13, 25, 0.88)";
+        ctx.strokeStyle = zone.lineColor;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(rx, ry, bw, bh, 4) : ctx.rect(rx, ry, bw, bh);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = zone.lineColor;
+        ctx.fillText(text, rx + bw / 2, ry + bh / 2 + 0.5);
+      });
+      ctx.textBaseline = "alphabetic";
+
+      // Tooltip için meta kaydet
+      state.chartMeta = { pad, cw, ch, count, W, refTimes, series };
+    }
+
+    function handleChartPointer(clientX) {
+      const canvas = document.getElementById("forecastCanvas");
+      const tip = document.getElementById("chartTooltip");
+      if (!state.chartMeta) return;
+      const { pad, cw, count, refTimes, series } = state.chartMeta;
+      const rect = canvas.getBoundingClientRect();
+      const mx = clientX - rect.left;
+      const ratio = Math.max(0, Math.min(1, (mx - pad.left) / cw));
+      const idx = Math.round(ratio * (count - 1));
+      const px = pad.left + (cw * idx) / (count - 1);
+
+      const rows = series
+        .filter((s) => state.visibleZones.has(s.zone.id))
+        .map((s) => ({
+          name: s.zone.name,
+          color: s.zone.lineColor,
+          v: s.visArr[idx]
+        }))
+        .sort((a, b) => a.v - b.v)
+        .map((r) => `
+          <div class="tt-row">
+            <span class="tt-name"><span class="legend-dot" style="background:${r.color};"></span>${r.name}</span>
+            <b style="color:${getVisStyle(r.v).color};">${fmtMeters(r.v)}</b>
+          </div>
+        `).join("");
+
+      tip.style.display = "block";
+      tip.innerHTML = `<div style="margin-bottom:4px; border-bottom:1px solid #334155; padding-bottom:3px;"><strong>Saat: ${refTimes[idx] || ""}</strong></div>${rows}`;
+      const leftPos = px > rect.width * 0.55 ? Math.max(8, px - 190) : Math.min(rect.width - 190, px + 14);
+      tip.style.left = leftPos + "px";
+      tip.style.top = "14px";
+    }
+
+    /* ==========================================================================
+       7. HARİTA ZOOM & PAN (Fare + Dokunma)
+       ========================================================================== */
+    const mapCamEl = document.getElementById("mapCamera");
+    const mapViewport = document.getElementById("mapViewport");
+    function applyCamera() {
+      mapCamEl.setAttribute("transform", `translate(${state.cam.tx}, ${state.cam.ty}) scale(${state.cam.scale})`);
+    }
+    let dragging = false, startX = 0, startY = 0;
+    mapViewport.addEventListener("pointerdown", (e) => {
+      dragging = true; startX = e.clientX - state.cam.tx; startY = e.clientY - state.cam.ty;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      state.cam.tx = e.clientX - startX; state.cam.ty = e.clientY - startY;
+      applyCamera();
+    });
+    window.addEventListener("pointerup", () => { dragging = false; });
+    mapViewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      state.cam.scale = Math.max(0.7, Math.min(3.5, state.cam.scale * factor));
+      applyCamera();
+    }, { passive: false });
+
+    document.getElementById("zoomInBtn").addEventListener("click", () => {
+      state.cam.scale = Math.min(3.5, state.cam.scale * 1.2); applyCamera();
+    });
+    document.getElementById("zoomOutBtn").addEventListener("click", () => {
+      state.cam.scale = Math.max(0.7, state.cam.scale / 1.2); applyCamera();
+    });
+    document.getElementById("zoomResetBtn").addEventListener("click", () => {
+      state.cam = { scale: 1, tx: 0, ty: 0 }; applyCamera();
+    });
+
+    // Kullanıcının kendi harita görselini arka plana yükleme
+    const customMapFile = document.getElementById("customMapFile");
+    const customMapImage = document.getElementById("customMapImage");
+    const schematicBase = document.getElementById("schematicBase");
+    const clearMapImgBtn = document.getElementById("clearMapImgBtn");
+
+    customMapFile.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        customMapImage.setAttribute("href", ev.target.result);
+        customMapImage.style.display = "block";
+        schematicBase.style.opacity = "0.25";
+        clearMapImgBtn.style.display = "inline-flex";
+        showToast("Özel harita görseli arka plana eklendi.");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    clearMapImgBtn.addEventListener("click", () => {
+      customMapImage.removeAttribute("href");
+      customMapImage.style.display = "none";
+      schematicBase.style.opacity = "1";
+      clearMapImgBtn.style.display = "none";
+      customMapFile.value = "";
+    });
+
+    /* ==========================================================================
+       8. EVENT LISTENERS & INIT
+       ========================================================================== */
+    document.getElementById("refreshBtn").addEventListener("click", fetchAllData);
+    document.getElementById("saveSettingsBtn").addEventListener("click", saveSettings);
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      state.history = [];
+      try { localStorage.removeItem(STORAGE_KEYS.HISTORY); } catch (e) {}
+      renderHistory();
+      showToast("Bildirim geçmişi temizlendi.");
+    });
+
+    document.getElementById("filterAll").addEventListener("change", (e) => {
+      const checked = e.target.checked;
+      document.getElementById("filterSuruc").checked = checked;
+      document.getElementById("filterAkcakale").checked = checked;
+      document.getElementById("filterCeylanpinar").checked = checked;
+    });
+    ["filterSuruc", "filterAkcakale", "filterCeylanpinar"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", () => {
+        document.getElementById("filterAll").checked =
+          document.getElementById("filterSuruc").checked &&
+          document.getElementById("filterAkcakale").checked &&
+          document.getElementById("filterCeylanpinar").checked;
+      });
+    });
+
+    document.getElementById("reqPermBtn").addEventListener("click", async () => {
+      if (!("Notification" in window)) {
+        showToast("Tarayıcınız bildirimleri desteklemiyor.", true); return;
+      }
+      await Notification.requestPermission();
+      updatePermBadge();
+    });
+
+    document.getElementById("testNotifBtn").addEventListener("click", () => {
+      const z = ZONES.find((x) => x.id === state.selectedId);
+      notifyZone(z, "crit", true);
+    });
+
+    document.getElementById("showAllLinesBtn").addEventListener("click", () => {
+      state.visibleZones = new Set(ZONES.map((z) => z.id));
+      renderChartLegend();
+      drawChart();
+    });
+
+    document.getElementById("isolateSelectedBtn").addEventListener("click", () => {
+      state.visibleZones = new Set([state.selectedId]);
+      renderChartLegend();
+      drawChart();
+    });
+
+    /* ==========================================================================
+       9. 24 SAATLİK GÖRÜŞ MESAFESİ PDF RAPORU (Tarayıcı Yazdır -> PDF Olarak Kaydet)
+       ========================================================================== */
+    function export24hPdf() {
+      if (!state.chartMeta || !state.chartMeta.series.length) {
+        showToast("PDF oluşturmak için önce verilerin yüklenmesini bekleyin.", true);
+        return;
+      }
+
+      const canvas = document.getElementById("forecastCanvas");
+      const chartImg = canvas.toDataURL("image/png");
+      const { refTimes, series, count } = state.chartMeta;
+      const nowStr = new Date().toLocaleString("tr-TR", { hour12: false });
+      const th = state.settings.threshold;
+
+      // Tablo başlıkları (Bölge adları)
+      const headCols = series.map((s) => `<th>${s.zone.name}</th>`).join("");
+
+      // 24 saatlik satırlar
+      const bodyRows = Array.from({ length: count }, (_, i) => {
+        const cols = series.map((s) => {
+          const v = Math.round(s.visArr[i] ?? 0);
+          let style = "";
+          if (v < th) style = 'style="background:#fee2e2;color:#991b1b;font-weight:700;"';
+          else if (v <= 2000) style = 'style="background:#fef3c7;color:#92400e;font-weight:600;"';
+          return `<td ${style}>${v} m</td>`;
+        }).join("");
+        return `<tr><td class="time-col">${refTimes[i] || ""}</td>${cols}</tr>`;
+      }).join("");
+
+      const html = `<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Şanlıurfa 24 Saatlik Sis ve Görüş Raporu</title>
+  <style>
+    @page { size: landscape; margin: 12mm; }
+    * { box-sizing: border-box; font-family: "Inter", Arial, sans-serif; }
+    body { color: #0f172a; margin: 0; padding: 0; }
+    .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0ea5e9; padding-bottom: 8px; margin-bottom: 12px; }
+    .header h1 { margin: 0; font-size: 16px; }
+    .meta { font-size: 11px; color: #475569; text-align: right; }
+    .chart-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; background: #0b1424; margin-bottom: 12px; text-align: center; }
+    .chart-box img { max-width: 100%; height: auto; max-height: 220px; }
+    table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+    th, td { border: 1px solid #cbd5e1; padding: 4px 5px; text-align: center; }
+    th { background: #1e293b; color: #ffffff; font-weight: 700; }
+    .time-col { background: #f1f5f9; font-weight: 700; }
+    .note { margin-top: 8px; font-size: 10px; color: #475569; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>Şanlıurfa Sınır Hattı — 24 Saatlik Sis &amp; Görüş Mesafesi Raporu</h1>
+      <div style="font-size:11px;color:#475569;margin-top:2px;">Suruç (1-2-3) · Akçakale (1-2-3) · Ceylanpınar (1-2-3)</div>
+    </div>
+    <div class="meta">
+      <div><strong>Oluşturma:</strong> ${nowStr}</div>
+      <div><strong>Kritik Eşik:</strong> ${th} m | <strong>Kaynak:</strong> ${state.isDemo ? "Demo Verisi" : "Open-Meteo Canlı"}</div>
+    </div>
+  </div>
+  <div class="chart-box">
+    <img src="${chartImg}" alt="24 Saatlik Görüş Mesafesi Grafiği" />
+  </div>
+  <table>
+    <thead>
+      <tr><th>Saat</th>${headCols}</tr>
+    </thead>
+    <tbody>${bodyRows}</tbody>
+  </table>
+  <div class="note">Kırmızı hücreler: Eşik altı (${th} m) kritik görüş · Turuncu hücreler: 1000–2000 m puslu görüş.</div>
+</body>
+</html>`;
+
+      const win = window.open("", "_blank", "width=1100,height=780");
+      if (!win) {
+        showToast("Açılır pencere engellendi. Tarayıcı ayarlarından izin verin.", true);
+        return;
+      }
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(() => { win.print(); }, 350);
+    }
+
+    document.getElementById("exportPdfBtn").addEventListener("click", export24hPdf);
+
+    const fc = document.getElementById("forecastCanvas");
+    fc.addEventListener("mousemove", (e) => handleChartPointer(e.clientX));
+    fc.addEventListener("touchmove", (e) => {
+      if (e.touches[0]) handleChartPointer(e.touches[0].clientX);
+    }, { passive: true });
+    fc.addEventListener("mouseleave", () => {
+      document.getElementById("chartTooltip").style.display = "none";
+    });
+
+    window.addEventListener("resize", drawChart);
+    window.addEventListener("load", () => {
+      loadStorage();
+      renderHistory();
+      updatePermBadge();
+      fetchAllData();
+    });
+  </script>
+</body>
+</html>
